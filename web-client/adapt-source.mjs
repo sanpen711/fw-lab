@@ -133,9 +133,13 @@ window.__FW_WEB_APP__={navigate,openAccount,notify:toast,openPost:id=>feedStore.
   setVisible(next){`);
   }
   if(name==='chat-room-ui.js'){
-    change("import {reportButton} from './content-review-ui.js';","import {webReportButton as reportButton,webMessages} from './web-ux.js';");
-    change('<div class="room-messages" data-room-messages>${messagesHtml(d)}</div>${composeHtml()}', '<div class="web-room-message-wrap"><div class="room-messages" data-room-messages>${messagesHtml(d)}</div><button type="button" class="secondary compact web-room-latest" data-web-room-latest hidden>回到最新</button></div>${composeHtml()}');
-    change("if(focusedName){const next=", "webMessages.update('room',{context:state.selectedId,rows:state.detail?.messages||[],ownerField:'user_id',ownId:authStore.state.user?.id,scroller:scroll,button:host.querySelector('[data-web-room-latest]'),nearBottom,forceBottom:!same||nearBottom});\n if(focusedName){const next=");
+    change("import {reportButton} from './content-review-ui.js';","import {reportButton} from './content-review-ui.js';\nimport {webMessages} from './web-ux.js';");
+    change('<div class="room-messages" data-room-messages><div class="room-timeline" data-chat-timeline></div></div>${composeHtml()}', '<div class="web-room-message-wrap"><div class="room-messages" data-room-messages><div class="room-timeline" data-chat-timeline></div></div><button type="button" class="secondary compact web-room-latest" data-web-room-latest hidden>回到最新</button></div>${composeHtml()}');
+    change('  roomScroll.afterRender();\n  if(latestRequested===id', `  roomScroll.afterRender();
+  const latestButton=host.querySelector('[data-web-room-latest]');
+  webMessages.update('room',{context:id,rows:state.detail?.messages||[],ownerField:'user_id',ownId:authStore.state.user?.id,scroller:scroll,button:latestButton,nearBottom:scroll.scrollHeight-scroll.scrollTop-scroll.clientHeight<70,forceBottom:shouldFollow});
+  latestButton?.addEventListener('click',()=>roomScroll?.follow());
+  if(latestRequested===id`);
   }
   if(name==='membership-shop.js'){
     change("if(!state.userId||state.ordersLoading","if(!authStore.state.user?.id||state.ordersLoading");
