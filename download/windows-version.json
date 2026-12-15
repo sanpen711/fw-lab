@@ -1,12 +1,12 @@
 {
-  "available": true,
-  "publishedAt": "2026-11-17T03:46:05.4674668Z",
-  "version": "1.3.49",
   "rollbackVersion": "1.0.5",
-  "platform": "Windows 10/11 64 位",
+  "available": true,
   "rollbackUrl": "https://fwyanjiusuo.com/download/fw-lab-windows-1.0.5-setup.exe",
-  "sha256": "0bf92648cb63ca952ee1158d220baac67afc45f64216ba5df4c02c6b4a45e3fe",
-  "notes": "Windows 1.0.12：恢复左侧导航顶部的 F.W 文字。",
-  "displayVersion": "1.0.12",
-  "downloadUrl": "https://ekbovsmxbiplhyrzxoyw.supabase.co/storage/v1/object/public/app-releases/fw-lab-windows-1.3.49-setup.exe"
+  "publishedAt": "2026-12-15T07:36:31.9872736Z",
+  "downloadUrl": "https://ekbovsmxbiplhyrzxoyw.supabase.co/storage/v1/object/public/app-releases/fw-lab-windows-1.3.50-setup.exe",
+  "displayVersion": "1.0.13",
+  "version": "1.3.50",
+  "sha256": "747f0b0c850ac8c92962101f9b889d69397728f46bd5da98dbd90d3e21963c97",
+  "platform": "Windows 10/11 64 位",
+  "notes": "Windows 1.0.13：新增自定义配色与深色模式，优化闲聊房间布局、房间列表折叠、未读红点及最新消息定位。"
 }
