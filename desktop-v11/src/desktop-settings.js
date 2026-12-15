@@ -1,3 +1,4 @@
+import {initAppearance} from './appearance.js';
 import {APP_VERSION} from './config.js';
 import {desktopPreferences} from './desktop-preferences.js';
 import {uiErrorMessage} from './ui-errors.js';
@@ -141,6 +142,7 @@ function selectTab(tab){
 }
 
 function bind(){
+  initAppearance();
   const form=$('[data-identity-form]');
   form?.addEventListener('change',renderIdentityDraft);form?.addEventListener('input',renderIdentityDraft);
   form?.addEventListener('submit',event=>{event.preventDefault();saveIdentity(event.currentTarget);});

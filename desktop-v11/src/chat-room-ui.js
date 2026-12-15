@@ -1,4 +1,6 @@
 import {reportButton} from './content-review-ui.js';
+import {windowIsActive,onWindowAttention} from './window-attention.js';
+import {roomUnread} from './chat-room-unread.js';
 import {chatRoomStore} from './chat-room-store.js';
 import {authStore} from './auth-store.js';
 import {socialStore} from './social-store.js';
@@ -6,6 +8,34 @@ import {captureUiState,restoreUiState,deferWhileComposing,handleMessageEnter,mes
 const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let helpers={},state=chatRoomStore.state,mode='chat',myFilter='mine',pickerTab='emoji',editor=null,lastUser='',lastRoom='',active=false;
 const drafts=new Map();
+let preferCollapsed=false;
+try{preferCollapsed=localStorage.getItem('fw:desktop:v11:room-list-collapsed')==='true';}catch{}
+function updateLayout(){
+ const page=$('.chat-rooms-page'),list=$('#chat-room-list-column'),toggle=$('[data-room-list-toggle]');
+ const collapsed=preferCollapsed&&!!state.detail?.room.joined;
+ if(page)page.classList.toggle('room-list-collapsed',collapsed);
+ if(list)list.hidden=collapsed;
+ if(toggle){toggle.setAttribute('aria-expanded',String(!collapsed));toggle.title=collapsed?'展开房间列表':'收起房间列表';toggle.setAttribute('aria-label',toggle.title);toggle.querySelector('span').textContent=collapsed?'房间列表':'收起列表';}
+ updateUnread();
+}
+function updateUnread(){
+ const dot=$('[data-dot="chatrooms"]');if(dot)dot.hidden=!roomUnread.any();
+ document.querySelectorAll('[data-room-open]').forEach(card=>{const badge=card.querySelector('[data-room-unread]');if(badge)badge.hidden=!roomUnread.unread(card.dataset.roomOpen);});
+ const toggle=$('[data-room-toggle-unread]');if(toggle)toggle.hidden=!roomUnread.any(state.selectedId);
+}
+function markVisibleRead(){
+ const scroll=$('[data-room-messages]');
+ if(!active||!windowIsActive()||mode!=='chat'||!state.detail?.room.joined||state.detailLoading||!scroll||scroll.scrollHeight-scroll.scrollTop-scroll.clientHeight>=70)return;
+ const last=scroll.querySelector('.room-message:last-child');
+ if(last)roomUnread.read(state.selectedId,last.dataset.roomMessage);
+}
+function toggleList(){
+ const scroll=$('[data-room-messages]'),atBottom=scroll&&scroll.scrollHeight-scroll.scrollTop-scroll.clientHeight<70,top=scroll?.scrollTop;
+ preferCollapsed=!$('.chat-rooms-page').classList.contains('room-list-collapsed');
+ try{localStorage.setItem('fw:desktop:v11:room-list-collapsed',String(preferCollapsed));}catch{}
+ updateLayout();if(scroll)scroll.scrollTop=atBottom?scroll.scrollHeight:top;
+ markVisibleRead();
+}
 function draft(){const id=state.selectedId;if(!drafts.has(id))drafts.set(id,{text:'',file:null,preview:'',stickerUrl:'',picker:false});return drafts.get(id);}
 function release(d){if(d?.preview)URL.revokeObjectURL(d.preview);}
 function date(value){return new Date(value).toLocaleString('zh-CN',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:false});}
@@ -20,7 +50,7 @@ function renderList(){
  const filters=$('[data-room-mine-filters]');if(filters){filters.hidden=!mine;filters.querySelectorAll('button').forEach(b=>{b.classList.toggle('active',b.dataset.roomFilter===state.filter);b.setAttribute('aria-pressed',String(b.dataset.roomFilter===state.filter));});}
  if(state.loading&&!state.rooms.length){host.innerHTML=empty('正在读取房间','伏伏正在看看大家聊什么。');return;}
  const before=host.scrollTop;
- const cards=state.rooms.map(r=>`<button class="room-card ${String(r.id)===state.selectedId?'selected':''}" type="button" data-room-open="${esc(r.id)}" aria-current="${String(r.id)===state.selectedId}"><span class="room-card-top"><b>${esc(r.name)}</b>${r.has_password?'<span class="room-lock" aria-label="有密码">🔒</span>':''}${r.pending_count?`<i class="room-request-dot" aria-label="${Number(r.pending_count)}个待处理申请"></i>`:''}</span><span class="room-card-copy">${esc(r.description||'进来坐坐，聊点轻松的。')}</span><span class="room-card-owner">${avatar(r.owner)}<span>${name(r.owner)}</span><small>${Number(r.member_count)} 人</small></span><span class="room-card-tags"><small>${r.is_owner?'我创建的':r.joined?'已加入':r.request_status==='pending'?'申请中':r.join_mode==='approval'?'申请加入':'直接加入'}</small><small class="${r.expires_at&&new Date(r.expires_at).getTime()-Date.now()-state.serverOffset<86400000?'soon':''}">${esc(lifetime(r))}</small></span></button>`).join('');
+ const cards=state.rooms.map(r=>`<button class="room-card ${String(r.id)===state.selectedId?'selected':''}" type="button" data-room-open="${esc(r.id)}" aria-current="${String(r.id)===state.selectedId}"><span class="room-card-top"><b>${esc(r.name)}</b>${r.has_password?'<span class="room-lock" aria-label="有密码">🔒</span>':''}<i class="room-message-dot" data-room-unread aria-label="有未读消息" ${roomUnread.unread(r.id)?'':'hidden'}></i>${r.pending_count?`<small class="room-pending-label">待审批 ${Number(r.pending_count)}</small>`:''}</span><span class="room-card-copy">${esc(r.description||'进来坐坐，聊点轻松的。')}</span><span class="room-card-owner">${avatar(r.owner)}<span>${name(r.owner)}</span><small>${Number(r.member_count)} 人</small></span><span class="room-card-tags"><small>${r.is_owner?'我创建的':r.joined?'已加入':r.request_status==='pending'?'申请中':r.join_mode==='approval'?'申请加入':'直接加入'}</small><small class="${r.expires_at&&new Date(r.expires_at).getTime()-Date.now()-state.serverOffset<86400000?'soon':''}">${esc(lifetime(r))}</small></span></button>`).join('');
  const error=state.error?`<div class="room-inline-error" role="alert">${esc(state.error)}<button class="secondary compact" type="button" data-room-refresh>重试</button></div>`:'';
  host.innerHTML=cards||(!state.error?empty(mine?'这里还没有你的房间':'还没有闲聊房间',mine?'可以创建一个，或先加入大家的房间。':'点击创建房间，开始第一段闲聊。'):'');host.insertAdjacentHTML('beforeend',error+(state.hasMore?`<button class="secondary compact room-more" type="button" data-room-list-more ${state.loading?'disabled':''}>${state.loading?'正在加载…':'加载更多房间'}</button>`:''));host.scrollTop=before;
 }
@@ -54,12 +84,13 @@ function renderDetail(){
  else if(state.detailLoading&&!state.detail){host.innerHTML=empty('正在进入房间','稍等，伏伏正在整理聊天记录。');}
  else if(!state.detail){host.innerHTML=empty(state.detailError||'选一个房间，坐下来聊聊',state.detailError?'可以刷新房间列表，或看看其他房间。':'加入或创建一个房间，和大家聊点轻松的。');}
  else{
-  const d=state.detail,r=d.room;host.innerHTML=`<header class="room-detail-head"><div><h2>${esc(r.name)}</h2><p>${Number(r.member_count)} 人 · ${esc(expiryNotice(r))}</p></div><div class="room-detail-actions">${r.joined?`<button class="secondary compact ${mode==='members'?'active':''}" type="button" data-room-members-toggle>成员${r.pending_count?`<i class="room-request-dot" aria-label="有待处理申请"></i>`:''}</button>${r.is_owner?'<button class="secondary compact" type="button" data-room-manage>管理</button>':'<button class="secondary compact" type="button" data-room-leave>退出</button>'}`:''}</div></header>${state.connection?`<div class="room-connection" role="status">${esc(state.connection)}</div>`:''}${!r.joined?joinHtml(r):mode==='members'?memberHtml(d):`<div class="room-messages" data-room-messages>${messagesHtml(d)}</div>${composeHtml()}`}`;
+  const d=state.detail,r=d.room;host.innerHTML=`<header class="room-detail-head"><div class="room-title-group">${r.joined?'<button class="secondary compact room-list-toggle" data-room-list-toggle type="button" aria-controls="chat-room-list-column" aria-expanded="true"><svg width="15" height="15" viewBox="0 0 20 20" fill="none" aria-hidden="true"><rect x="2.5" y="3.5" width="15" height="13" rx="2" stroke="currentColor" stroke-width="1.5"/><path d="M7.5 4v12" stroke="currentColor" stroke-width="1.5"/></svg><span>收起列表</span><i class="room-message-dot" data-room-toggle-unread hidden aria-label="其他房间有未读消息"></i></button>':''}<div><h2>${esc(r.name)}</h2><p>${Number(r.member_count)} 人 · ${esc(expiryNotice(r))}</p></div></div><div class="room-detail-actions">${r.joined?`<button class="secondary compact ${mode==='members'?'active':''}" type="button" data-room-members-toggle>成员${r.pending_count?`<i class="room-request-dot" aria-label="有待处理申请"></i>`:''}</button>${r.is_owner?'<button class="secondary compact" type="button" data-room-manage>管理</button>':'<button class="secondary compact" type="button" data-room-leave>退出</button>'}`:''}</div></header>${state.connection?`<div class="room-connection" role="status">${esc(state.connection)}</div>`:''}${!r.joined?joinHtml(r):mode==='members'?memberHtml(d):`<div class="room-messages" data-room-messages>${messagesHtml(d)}</div>${composeHtml()}`}`;
  }
  const scroll=host.querySelector('[data-room-messages]');if(scroll){if(!same||nearBottom)scroll.scrollTop=scroll.scrollHeight;else scroll.scrollTop=oldTop;}
  if(focusedName){const next=host.querySelector(`[name="${focusedName}"]`);if(next&&!next.disabled){if(focusedName==='password'&&mode==='chat')next.value=focusedValue||'';next.focus({preventScroll:true});try{next.setSelectionRange(selection,selection);}catch{}}}
  if(sameContext)restoreUiState(host,ui);host.dataset.mode=mode;
  lastRoom=state.selectedId;
+ updateLayout();requestAnimationFrame(markVisibleRead);
 }
 function render(next=state){state=next;if(mode==='manage'&&!state.detail?.room.is_owner){mode='chat';editor=null;}renderList();renderDetail();}
 function showCreate(){mode='create';editor={name:'',description:'',use_password:false,password:'',join_mode:'direct',retention_days:'7'};renderDetail();requestAnimationFrame(()=>$('[data-room-editor-form] [name="name"]')?.focus());}
@@ -68,8 +99,11 @@ function formError(selector,e){const node=$(selector);if(node)node.textContent=e
 function selectFile(file){if(!file)return;const d=draft();release(d);d.file=file;d.preview=URL.createObjectURL(file);d.stickerUrl='';renderDetail();}
 async function action(op,payload={},notice=''){try{await chatRoomStore.mutate(op,state.selectedId,payload);if(notice)helpers.toast?.(notice);}catch(e){helpers.toast?.(e.message);}}
 function bind(){
+ document.addEventListener('scroll',event=>{if(event.target.matches?.('[data-room-messages]'))markVisibleRead();},true);
+ onWindowAttention(focused=>{if(focused)markVisibleRead();});
  document.addEventListener('click',async event=>{
   const target=event.target;if(!target.closest?.('[data-view-panel="chatrooms"]'))return;
+  if(target.closest('[data-room-list-toggle]')){toggleList();return;}
   if(target.closest('[data-room-create]')){showCreate();return;}
   if(target.closest('[data-room-editor-close]')){mode='chat';editor=null;renderDetail();return;}
   if(target.closest('[data-room-refresh]')){chatRoomStore.loadRooms().catch(e=>helpers.toast(e.message));if(state.selectedId)chatRoomStore.readRoom().catch(e=>helpers.toast(e.message));return;}
@@ -104,5 +138,5 @@ function bind(){
   if(form.matches?.('[data-room-send-form]')){event.preventDefault();const id=state.selectedId,d=draft();try{await chatRoomStore.send({text:d.text,file:d.file,stickerUrl:d.stickerUrl});release(d);drafts.delete(id);if(state.selectedId===id){renderDetail();const messages=$('[data-room-messages]');if(messages)messages.scrollTop=messages.scrollHeight;$('[data-room-send-form] textarea')?.focus();}}catch(e){helpers.toast(e.message);}return;}
  });
 }
-function init(options){helpers=options;bind();chatRoomStore.subscribe(render);socialStore.subscribe(()=>{if(active&&state.detail?.room.joined&&draft().picker)renderDetail();});authStore.subscribe(auth=>{const id=String(auth.user?.id||'');if(id!==lastUser){lastUser=id;drafts.forEach(release);drafts.clear();mode='chat';editor=null;lastRoom='';render();}});}
-export const chatRoomUi={init,activate(){active=true;return chatRoomStore.activate();},deactivate(){active=false;chatRoomStore.deactivate();},render};
+function init(options){helpers=options;bind();chatRoomStore.subscribe(render);roomUnread.subscribe(()=>{updateUnread();requestAnimationFrame(markVisibleRead);});socialStore.subscribe(()=>{if(active&&state.detail?.room.joined&&draft().picker)renderDetail();});authStore.subscribe(auth=>{const id=String(auth.user?.id||'');if(id!==lastUser){lastUser=id;drafts.forEach(release);drafts.clear();mode='chat';editor=null;lastRoom='';render();}});}
+export const chatRoomUi={init,activate(){active=true;roomUnread.sync();return chatRoomStore.activate();},deactivate(){active=false;chatRoomStore.deactivate();},render};

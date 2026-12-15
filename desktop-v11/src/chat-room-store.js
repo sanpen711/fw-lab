@@ -1,5 +1,6 @@
 import {uiErrorMessage} from './ui-errors.js';
 import {authStore} from './auth-store.js';
+import {roomUnread} from './chat-room-unread.js';
 import {desktopCache} from './desktop-persistent-cache.js';
 desktopCache.remove('bird','public').catch(()=>{});
 const client=authStore.client,listeners=new Set();
@@ -46,6 +47,7 @@ async function readRoom(id=state.selectedId,older=false){
   else if(!changed&&data.room.joined&&state.detail?.messages.length>100&&data.messages.length&&Number(data.messages[0].id)<=Number(state.detail.messages.at(-1).id)){const before=Number(data.messages[0].id);data.messages=[...state.detail.messages.filter(m=>Number(m.id)<before),...data.messages];data.has_more=state.detail.has_more;}
   data.messages=await assets(data.messages,t);if(g!==generation||t!==openToken)return;
   state.detail=data;
+  if(!data.room.joined)roomUnread.forget(id);
   const index=state.rooms.findIndex(r=>String(r.id)===String(id));if(index>=0)state.rooms[index]=data.room;
   if(active&&changed)subscribeMessages(id);
  }catch(e){if(g!==generation||t!==openToken)return;state.detail=null;state.detailError=e.message;removeChannel(messageChannel);messageChannel=null;signed.clear();throw e;}
@@ -72,8 +74,9 @@ function deactivate(){active=false;clearTimeout(expiryTimer);clearTimeout(reload
 async function mutate(action,id,payload={}){
  currentUser();if(state.busy)throw new Error('正在处理，请稍候。');const g=generation;state.busy=true;emit();
  try{const data=await rpc('fw_chat_room_action',{p_action:action,p_room_id:id||null,p_payload:payload});if(g!==generation)return;
-  if(action==='dissolve'){closeRoom('房间已解散，聊天记录已清理。');client.functions.invoke('chat-room-maintenance',{body:{}}).catch(()=>{});}
-  if(action==='leave')closeRoom('已退出房间。');
+  if(action==='dissolve'){roomUnread.forget(id);closeRoom('房间已解散，聊天记录已清理。');client.functions.invoke('chat-room-maintenance',{body:{}}).catch(()=>{});}
+  if(action==='leave'){roomUnread.forget(id);closeRoom('已退出房间。');}
+  if(['join','create','leave','dissolve'].includes(action))roomUnread.sync();
   if(action==='delete_message')client.functions.invoke('chat-room-maintenance',{body:{}}).catch(()=>{});
   await loadRooms().catch(()=>{});
   if(action==='create')await readRoom(data.room_id);

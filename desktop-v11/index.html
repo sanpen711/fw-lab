@@ -29,7 +29,7 @@
           <button class="nav-item active" type="button" data-nav="home" aria-label="首页" title="首页"><span class="nav-icon nav-icon-home" aria-hidden="true"></span><b>首页</b></button>
           <button class="nav-item" type="button" data-nav="square" aria-label="精神广场" title="精神广场"><span class="nav-icon nav-icon-brain" aria-hidden="true"></span><b>精神广场</b><i class="notification-dot" data-dot="square" aria-label="精神广场有新消息" hidden></i></button>
           <button class="nav-item" type="button" data-nav="rooms" aria-label="学术研讨" title="学术研讨"><span class="nav-icon nav-icon-discussion" aria-hidden="true"></span><b>学术研讨</b></button>
-          <button class="nav-item" type="button" data-nav="chatrooms" aria-label="闲聊房间" title="闲聊房间"><span class="nav-icon nav-icon-chatrooms" aria-hidden="true"></span><b>闲聊房间</b></button>
+          <button class="nav-item" type="button" data-nav="chatrooms" aria-label="闲聊房间" title="闲聊房间"><span class="nav-icon nav-icon-chatrooms" aria-hidden="true"></span><b>闲聊房间</b><i class="notification-dot" data-dot="chatrooms" aria-label="闲聊房间有新消息" hidden></i></button>
           <button class="nav-item" type="button" data-nav="play" aria-label="下班开黑" title="下班开黑"><span class="nav-icon nav-icon-buddy" aria-hidden="true"></span><b>下班开黑</b><i class="notification-dot" data-dot="play" aria-label="下班开黑有新消息" hidden></i></button>
           <button class="nav-item" type="button" data-nav="games" aria-label="小游戏" title="小游戏"><span class="nav-icon nav-icon-game" aria-hidden="true"></span><b>小游戏</b></button>
         </div>
@@ -146,7 +146,7 @@
 
       <section class="view" data-view-panel="chatrooms">
         <div class="chat-rooms-page">
-          <section class="room-list-column">
+          <section class="room-list-column" id="chat-room-list-column">
             <div class="room-toolbar" role="toolbar" aria-label="闲聊房间操作"><button class="secondary compact" type="button" data-room-refresh>刷新</button><button class="secondary compact" type="button" data-room-mine-toggle aria-pressed="false">我的房间</button><button class="primary compact" type="button" data-room-create>创建房间</button></div>
             <div class="room-mine-filters" data-room-mine-filters hidden><button type="button" data-room-filter="mine" aria-pressed="true">全部</button><button type="button" data-room-filter="owned" aria-pressed="false">我创建的</button><button type="button" data-room-filter="joined" aria-pressed="false">我加入的</button><button type="button" data-room-filter="pending" aria-pressed="false">申请中</button></div>
             <div class="room-list" data-room-list><div class="state-card">进入后读取闲聊房间。</div></div>
@@ -247,6 +247,7 @@
             <div class="settings-tabs" role="tablist" aria-label="设置分类">
               <button type="button" id="settings-tab-profile" role="tab" aria-controls="settings-profile" aria-selected="true">个人资料</button>
               <button type="button" id="settings-tab-display" role="tab" aria-controls="settings-display" aria-selected="false" tabindex="-1">应用显示</button>
+              <button type="button" id="settings-tab-appearance" role="tab" aria-controls="settings-appearance" aria-selected="false" tabindex="-1">外观</button>
               <button type="button" id="settings-tab-window" role="tab" aria-controls="settings-window" aria-selected="false" tabindex="-1">窗口与快捷键</button>
               <button type="button" id="settings-tab-privacy" role="tab" aria-controls="settings-privacy" aria-selected="false" tabindex="-1">消息隐私</button>
               <button type="button" id="settings-tab-cache" role="tab" aria-controls="settings-cache" aria-selected="false" tabindex="-1">缓存管理</button>
@@ -299,6 +300,29 @@
                   </fieldset>
                 </div>
                 <div class="settings-actions"><button class="primary" type="submit">保存应用显示</button><span class="settings-status" data-identity-status aria-live="polite"></span></div>
+              </form>
+            </section>
+
+            <section class="settings-card" id="settings-appearance" role="tabpanel" aria-labelledby="settings-tab-appearance" hidden>
+              <header><div><h2>外观</h2><p>选择你喜欢的颜色，设置实时生效。</p></div></header>
+              <form data-appearance-form class="appearance-form">
+                <fieldset class="appearance-mode"><legend>显示模式</legend>
+                  <label><input type="radio" name="appearanceMode" value="light">浅色</label>
+                  <label><input type="radio" name="appearanceMode" value="dark">深色</label>
+                  <label><input type="radio" name="appearanceMode" value="system">跟随系统</label>
+                </fieldset>
+                <div class="appearance-color-row"><label for="appearance-accent">主题色</label><div class="appearance-swatches" aria-label="常用主题色">
+                  <button type="button" data-appearance-accent="#ff969e" style="--swatch:#ff969e" aria-label="粉色"></button>
+                  <button type="button" data-appearance-accent="#527dbb" style="--swatch:#527dbb" aria-label="蓝色"></button>
+                  <button type="button" data-appearance-accent="#539879" style="--swatch:#539879" aria-label="绿色"></button>
+                  <button type="button" data-appearance-accent="#a688cf" style="--swatch:#a688cf" aria-label="紫色"></button>
+                  <button type="button" data-appearance-accent="#c48c57" style="--swatch:#c48c57" aria-label="橙色"></button>
+                  <button type="button" data-appearance-accent="#808890" style="--swatch:#808890" aria-label="灰色"></button>
+                </div><input type="color" name="accent" id="appearance-accent" aria-label="选择自定义主题色"></div>
+                <div class="appearance-color-row"><label for="appearance-background">背景色</label><input type="color" name="background" id="appearance-background"></div>
+                <div class="appearance-color-row"><label for="appearance-text">文字颜色</label><label class="appearance-auto"><input type="checkbox" name="autoText">自动搭配</label><input type="color" name="text" id="appearance-text"></div>
+                <div class="appearance-preview" aria-label="配色预览"><aside><b>F.W</b><span>闲聊房间</span></aside><div><b>效果预览</b><p>今天有什么想聊的？</p><span class="appearance-preview-bubble">你好！</span><div class="appearance-preview-send">发送</div></div></div>
+                <div class="settings-actions"><button class="secondary" type="button" data-appearance-reset>恢复默认</button><small>配色仅保存在这台电脑，浅色和深色分别记忆。</small></div>
               </form>
             </section>
 

@@ -643,3 +643,37 @@ html body .settings-page:is(.settings-page--tabbed,.settings-page--about) .setti
   .settings-tabs button{padding-inline:10px}
   .settings-profile-meta{grid-template-columns:1fr}
 }
+
+/* User-selected app palette. System messages and red unread dots retain their meaning. */
+html[data-custom-appearance]{--bg:var(--fw-appearance-bg)!important;--paper:var(--fw-appearance-paper)!important;--ink:var(--fw-appearance-text)!important;--muted:var(--fw-appearance-muted)!important;--line:var(--fw-appearance-line)!important;--accent:var(--fw-appearance-accent)!important;--deep:var(--fw-appearance-text)!important}
+html[data-custom-appearance] body .primary,html[data-custom-appearance] body .compose-button{background:var(--fw-appearance-accent)!important;color:var(--fw-appearance-onAccent)!important;border-color:var(--fw-appearance-accent)!important}
+html[data-custom-appearance] body .nav-item.active,html[data-custom-appearance] body .nav-item:hover,html[data-custom-appearance] body .room-card.selected{background:var(--fw-appearance-tint)!important;color:var(--fw-appearance-accentText)!important;border-color:var(--fw-appearance-accent)!important}
+html[data-custom-appearance] body .room-message.own .room-message-bubble,html[data-custom-appearance] body .message.own .message-bubble,html[data-custom-appearance] body .chat-message.mine .chat-bubble:not(.sticker):not(.align-media):not(.recalled){background:var(--fw-appearance-tint)!important;color:var(--fw-appearance-text)!important}
+html[data-custom-appearance] body .notification-dot,html[data-custom-appearance] body .room-message-dot,html[data-custom-appearance] body .room-request-dot{background:#ef4e5b!important}
+html[data-custom-appearance] body input,html[data-custom-appearance] body textarea,html[data-custom-appearance] body select{color:var(--fw-appearance-text);accent-color:var(--fw-appearance-accent)}
+.appearance-form{display:grid;gap:18px;max-width:720px}
+.appearance-form fieldset{margin:0;padding:0;border:0;min-width:0}
+.appearance-mode{display:flex;gap:10px;flex-wrap:wrap}
+.appearance-mode legend{font-size:13px;font-weight:700;margin-bottom:10px;color:var(--ink)}
+.appearance-mode label{display:flex;gap:8px;align-items:center;border:1px solid var(--line);border-radius:9px;padding:10px 16px;cursor:pointer;color:var(--ink);background:var(--paper)}
+.appearance-mode label:has(input:checked){border-color:var(--accent);background:var(--fw-appearance-tint,#fff0f2)}
+.appearance-form input[type=radio],.appearance-form input[type=checkbox]{accent-color:var(--accent)}
+.appearance-color-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap;min-height:42px;color:var(--ink)}
+.appearance-color-row>label:first-child{font-size:13px;font-weight:700;min-width:76px;margin-right:auto}
+.appearance-swatches{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.appearance-swatches button{width:27px;height:27px;border:2px solid var(--paper);border-radius:50%;background:var(--swatch);outline:1px solid var(--line);cursor:pointer;padding:0}
+.appearance-swatches button:focus-visible{outline:2px solid var(--accent)}
+.appearance-color-row input[type=color]{width:43px;height:33px;padding:3px;border:1px solid var(--line);border-radius:7px;background:var(--paper);cursor:pointer}
+.appearance-color-row input[type=color]:disabled{opacity:.48;cursor:default}
+.appearance-auto{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted)}
+.appearance-preview{border:1px solid var(--line);border-radius:12px;display:grid;grid-template-columns:115px minmax(0,1fr);min-height:158px;overflow:hidden;color:var(--preview-text);background:var(--preview-paper)}
+.appearance-preview aside{padding:13px 10px;background:var(--preview-surface);display:flex;flex-direction:column;gap:18px}
+.appearance-preview aside b{font:900 19px Georgia,serif}
+.appearance-preview aside span{background:var(--preview-tint);padding:8px 6px;border-radius:6px;font-size:12px}
+.appearance-preview>div{padding:13px 16px;display:grid;justify-items:start;gap:8px;font-size:13px}
+.appearance-preview p{margin:0;background:var(--preview-surface);padding:8px 12px;border-radius:8px}
+.appearance-preview-bubble{justify-self:end;background:var(--preview-tint);padding:8px 12px;border-radius:8px}
+.appearance-preview-send{justify-self:end;background:var(--preview-accent);color:var(--preview-on-accent);padding:6px 15px;border-radius:16px;font-size:11px}
+.appearance-form .settings-actions small{color:var(--muted);font-size:11px}
+
+html[data-custom-appearance] body .nav-item.active>span:not(.avatar){color:var(--fw-appearance-accentText)!important}

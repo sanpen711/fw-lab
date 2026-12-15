@@ -33,7 +33,9 @@ async function setup(page:Page,options:{password?:boolean,approval?:boolean,owne
    if(body.p_action==='settings'){Object.assign(r,{name:p.name,description:p.description,join_mode:p.join_mode});if(p.password_mode==='clear')r.has_password=false;if(p.password_mode==='set')r.has_password=true;if(p.extend_days==='0')r.expires_at=null;data={status:'saved'};}
    if(body.p_action==='leave'){r.joined=false;data={status:'left'};}
    if(body.p_action==='dissolve'){rooms.splice(rooms.indexOf(r),1);data={status:'dissolved'};}
-  }else if(path.endsWith('/profiles'))data=[self,owner];
+  }else if(path.endsWith('/chat_room_members'))data=rooms.filter(r=>r.joined).map(r=>({room_id:r.id,joined_at:'2026-09-18T00:00:00Z',chat_rooms:{expires_at:r.expires_at}}));
+  else if(path.endsWith('/chat_room_messages')){const roomId=url.searchParams.get('room_id')?.slice(3),since=url.searchParams.get('created_at')?.slice(4)||'';data=messages.filter(m=>m.room_id===roomId&&m.user_id!==me&&m.created_at>=since).sort((a,b)=>b.id-a.id).slice(0,1).map(m=>({id:m.id}));}
+  else if(path.endsWith('/profiles'))data=[self,owner];
   else if(path.endsWith('/storage/v1/object/sign/room-media'))data=(body.paths||[]).map((path:string)=>({path,signedURL:'/object/sign/room-media/'+path+'?token=mock'}));
   else if(path.includes('/storage/v1/object/room-media/'))data={Key:'room-media/mock'};
   else if(path.endsWith('/auth/v1/logout'))data={};
@@ -108,4 +110,33 @@ test('已加载的历史聊天在新消息刷新后保留，成员退出后隐�
  messages.push({id:151,room_id:rooms[0].id,user_id:other,content:'最新消息',created_at:new Date().toISOString(),author:owner});
  await page.evaluate(async()=>{const {chatRoomStore}=await import('/src/chat-room-store.js');await chatRoomStore.readRoom();});await expect(page.locator('[data-room-message]')).toHaveCount(151);await expect(page.locator('[data-room-messages]')).toContainText('历史消息 1');await expect(page.locator('[data-room-history]')).toHaveCount(0);
  rooms[0].joined=false;rooms[0].is_owner=false;await page.evaluate(async()=>{const {chatRoomStore}=await import('/src/chat-room-store.js');await chatRoomStore.readRoom();});await expect(page.locator('[data-room-send-form]')).toHaveCount(0);await expect(page.locator('[data-room-detail]')).not.toContainText('历史消息 1');
+});
+
+
+test('收起房间保留草稿，其他房间和后台消息显示红点，逐房间清除',async({page})=>{
+ const {rooms,messages}=await setup(page,{owned:true});
+ const second=room('22222222-2222-4222-8222-222222222222',false,false,true);second.name='第二个房间';rooms.push(second);
+ await page.goto('/');await page.locator('[data-nav="chatrooms"]').click();await expect(page.locator('[data-room-open]')).toHaveCount(2);
+ await page.locator('[data-room-open]').first().click();const input=page.locator('[data-room-send-form] textarea');await input.fill('保留草稿');
+ await page.locator('[data-room-list-toggle]').click();await expect(page.locator('#chat-room-list-column')).toBeHidden();await expect(input).toHaveValue('保留草稿');
+ const deliver=async(id:number,roomId:string,userId=other)=>{
+  const message={id,room_id:roomId,user_id:userId,content:'后台新消息',created_at:new Date().toISOString(),author:owner};messages.push(message);
+  await page.evaluate(async(message)=>{const {authStore}=await import('/src/auth-store.js');const channel=authStore.client.getChannels().find(c=>c.topic.includes('desktop-room-unread'));const handler=channel?.bindings.postgres_changes.find(b=>b.filter.table==='chat_room_messages')?.callback;handler?.({new:message,eventType:'INSERT'});},message);
+ };
+ await expect.poll(()=>page.evaluate(uid=>Object.keys(JSON.parse(localStorage.getItem('fw:desktop:v11:room-read:'+uid)||'{}')).length,me)).toBe(2);
+ await deliver(10,second.id);await expect(page.locator('[data-dot="chatrooms"]')).toBeVisible();await expect(page.locator('[data-room-toggle-unread]')).toBeVisible();
+ await page.locator('[data-room-list-toggle]').click();await expect(page.locator('#chat-room-list-column')).toBeVisible();await expect(input).toHaveValue('保留草稿');await expect(page.locator(`[data-room-open="${second.id}"] [data-room-unread]`)).toBeVisible();
+ await page.locator('[data-nav="home"]').click();await deliver(11,rooms[0].id);await expect(page.locator('[data-dot="chatrooms"]')).toBeVisible();
+ await page.locator('[data-nav="chatrooms"]').click();await page.locator(`[data-room-open="${second.id}"]`).click();await expect(page.locator('[data-room-detail]')).toContainText('后台新消息');await expect(page.locator(`[data-room-open="${second.id}"] [data-room-unread]`)).toBeHidden();
+ await deliver(12,second.id,me);await expect(page.locator(`[data-room-open="${second.id}"] [data-room-unread]`)).toBeHidden();
+});
+
+test('外观设置切换、自由取色、恢复默认及重开记忆',async({page})=>{
+ await setup(page,{owned:true});await page.goto('/');await page.locator('[data-sidebar-more-toggle]').click();await page.locator('[data-nav="settings"]').click();await page.locator('#settings-tab-appearance').click();
+ const form=page.locator('[data-appearance-form]');await expect(form).toBeVisible();await form.locator('[value="dark"]').check();await expect(page.locator('html')).toHaveAttribute('data-appearance-mode','dark');
+ await form.locator('[data-appearance-accent="#527dbb"]').click();await expect.poll(()=>page.evaluate(()=>getComputedStyle(document.documentElement).getPropertyValue('--accent').trim())).toBe('#527dbb');
+ await form.locator('[name="autoText"]').uncheck();await form.locator('[name="text"]').fill('#eeeeee');await expect.poll(()=>page.evaluate(()=>getComputedStyle(document.documentElement).getPropertyValue('--ink').trim())).toBe('#eeeeee');
+ await page.screenshot({path:'/tmp/fw-member-appearance-dark.png'});
+ await page.reload();await expect(page.locator('html')).toHaveAttribute('data-appearance-mode','dark');await expect.poll(()=>page.evaluate(()=>getComputedStyle(document.documentElement).getPropertyValue('--accent').trim())).toBe('#527dbb');
+ await page.locator('[data-sidebar-more-toggle]').click();await page.locator('[data-nav="settings"]').click();await page.locator('#settings-tab-appearance').click();await form.locator('[data-appearance-reset]').click();await expect(page.locator('html')).not.toHaveAttribute('data-custom-appearance','');await expect.poll(()=>page.evaluate(()=>getComputedStyle(document.documentElement).getPropertyValue('--accent').trim())).toBe('#ff969e');
 });
