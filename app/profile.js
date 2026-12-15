@@ -188,7 +188,7 @@
           '<button class="app-btn dark" type="submit">保存资料</button>' +
         '</form>' +
         '<div class="subtle-line"></div>' +
-        '<div class="mobile-policy-links"><a href="../rules.html" target="_blank" rel="noopener">用户规则</a><a href="../privacy.html" target="_blank" rel="noopener">隐私政策</a></div>' +
+        '<div class="mobile-policy-links"><a href="./rules.html" target="_blank" rel="noopener">用户规则</a><a href="../privacy.html" target="_blank" rel="noopener">隐私政策</a></div>' +
         (user.isAdmin ? '<div class="module-note">管理员账号不能直接注销，请先转移管理员身份。</div>' : '<div class="mobile-account-danger"><b>注销账号</b><p>账号、帖子、评论、互动、搭子关系和个人文件将被删除，操作不可恢复。</p><button class="app-btn danger" type="button" data-delete-own-account>永久注销账号</button></div>') +
         '<button class="app-btn" type="button" data-app-signout>退出登录</button>' +
       '</section>' +
@@ -220,7 +220,7 @@
       '<input id="regPassword" name="password" type="password" autocomplete="new-password" placeholder="至少 6 位，以后用它登录" required>' +
       '<label for="regPassword2">确认密码</label>' +
       '<input id="regPassword2" name="password2" type="password" autocomplete="new-password" placeholder="再输入一次密码" required>' +
-      '<div class="mobile-disclaimer"><label><input type="checkbox" name="agree" value="1"><span>我已阅读并同意 <a href="../rules.html" target="_blank" rel="noopener">《用户规则》</a> 和 <a href="../privacy.html" target="_blank" rel="noopener">《隐私政策》</a></span></label><p>勾选后，才能发送邮箱验证码并继续注册。</p></div>' +
+      '<div class="mobile-disclaimer"><label><input type="checkbox" name="agree" value="1"><span>我已阅读并同意 <a href="./rules.html" target="_blank" rel="noopener">《用户规则》</a> 和 <a href="../privacy.html" target="_blank" rel="noopener">《隐私政策》</a></span></label><p>勾选后，才能发送邮箱验证码并继续注册。</p></div>' +
       '<button class="app-btn dark" type="submit">下一步，验证邮箱</button>' +
       '<p class="mobile-auth-note"><button class="profile-back-btn" type="button" data-auth-view="login">已有账号？返回登录</button></p>' +
     '</form>';

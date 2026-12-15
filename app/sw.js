@@ -1,4 +1,4 @@
-const CACHE_NAME = 'fw-mobile-password-recovery-20261027-1';
+const CACHE_NAME = 'fw-mobile-app-restored-20261215-1';
 const APP_BASE = new URL('./', self.location.href).pathname;
 const SITE_BASE = APP_BASE.replace(/app\/?$/, '');
 const appPath = path => APP_BASE + path;
@@ -6,6 +6,7 @@ const assetPath = path => SITE_BASE + 'assets/' + path;
 
 const APP_SHELL = [
   appPath('install.html'),
+  appPath('rules.html'),
   appPath('index.html'),
   appPath('app.css'),
   appPath('rooms.css'),
@@ -96,7 +97,7 @@ self.addEventListener('install', event => {
 self.addEventListener('activate', event => {
   event.waitUntil(
     caches.keys().then(keys => Promise.all(
-      keys.filter(key => key !== CACHE_NAME && /^fw-mobile-(app|home|echo|buddy)-/.test(key)).map(key => caches.delete(key))
+      keys.filter(key => key !== CACHE_NAME && (/^fw-mobile-(app|home|echo|buddy)-/.test(key) || key === 'fw-mobile-password-recovery-20261027-1')).map(key => caches.delete(key))
     )).then(() => self.clients.claim())
   );
 });
@@ -107,15 +108,16 @@ self.addEventListener('fetch', event => {
   const url = new URL(request.url);
   if(url.origin !== self.location.origin) return;
   if(!url.pathname.startsWith(APP_BASE) && !url.pathname.startsWith(SITE_BASE + 'assets/')) return;
-  if(url.pathname === APP_BASE || url.pathname === appPath('index.html') || isNavigationRequest(request)){
+  if(url.pathname === APP_BASE || url.pathname === appPath('index.html') || (url.pathname.startsWith(APP_BASE) && isNavigationRequest(request))){
+    const pageKey = url.pathname === APP_BASE ? appPath('index.html') : url.pathname;
     event.respondWith(
       fetch(request).then(response => {
         if(response && response.ok){
           const copy = response.clone();
-          caches.open(CACHE_NAME).then(cache => cache.put(appPath('index.html'), copy));
+          caches.open(CACHE_NAME).then(cache => cache.put(pageKey, copy));
         }
         return response;
-      }).catch(() => caches.open(CACHE_NAME).then(cache => cache.match(appPath('index.html'))))
+      }).catch(() => caches.open(CACHE_NAME).then(cache => cache.match(pageKey)))
     );
     return;
   }

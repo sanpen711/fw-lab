@@ -24,14 +24,13 @@ const redirect='<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta na
 for(const file of await readdir(root)){
   if(file.endsWith('.html')&&!['index.html','privacy.html','practice-1022-b7d9e4.html'].includes(file)) await writeFile(resolve(site,file),redirect);
 }
-for(const folder of ['app','web']){
-  await mkdir(resolve(site,folder),{recursive:true});
-  await writeFile(resolve(site,folder,'index.html'),redirect);
-}
-// Retire the old PWA worker and its cached community pages.
+// Keep only the standalone mobile PWA active; the legacy desktop web entry stays disabled.
+await cp(resolve(root,'app'),resolve(site,'app'),{recursive:true});
+await mkdir(resolve(site,'web'),{recursive:true});
+await writeFile(resolve(site,'web','index.html'),redirect);
+// Retire only the legacy root worker. The mobile PWA keeps its own /app/ worker.
 const retire=`self.addEventListener('install',()=>self.skipWaiting());self.addEventListener('activate',event=>event.waitUntil((async()=>{for(const key of await caches.keys())await caches.delete(key);await self.registration.unregister();for(const client of await self.clients.matchAll({type:'window'}))await client.navigate('/');})()));`;
 await writeFile(resolve(site,'service-worker.js'),retire);
-await writeFile(resolve(site,'app/sw.js'),retire);
 await writeFile(resolve(site,'robots.txt'),'User-agent: *\nAllow: /\n');
 await writeFile(resolve(site,'sitemap.xml'),'<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>https://fwyanjiusuo.com/</loc></url><url><loc>https://fwyanjiusuo.com/privacy.html</loc></url></urlset>');
-console.log('Static official website prepared; legacy community routes hidden.');
+console.log('Static official website and standalone mobile PWA prepared; legacy desktop community routes hidden.');
