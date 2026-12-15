@@ -60,7 +60,7 @@ test('闲聊房间按 Enter 发送，Ctrl + Enter 换行',async({page})=>{
  await enter(page);
  const form=page.locator('[data-room-send-form]');
  const input=form.locator('textarea');
- await expect(form).toContainText('Enter 发送 · Ctrl + Enter 换行');
+ await expect(input).toHaveAttribute('title','Enter 发送 · Ctrl + Enter 换行');
  await input.fill('第一行');
  await input.press('Control+Enter');
  await input.press('End');
@@ -84,7 +84,7 @@ test('普通用户创建房间可选四种期限、密码和审核，永久房�
 test('房主处理申请、管理成员、修改设置并解散，普通成员没有管理入口',async({page})=>{
  const {calls}=await setup(page,{owned:true});await enter(page);await page.locator('[data-room-members-toggle]').click();await expect(page.locator('[data-room-accept]')).toBeVisible();await page.locator('[data-room-accept]').click();await expect(page.locator('[data-room-accept]')).toHaveCount(0);
  page.once('dialog',d=>d.accept());await page.locator('[data-room-kick]').click();await expect(page.locator('[data-room-kick]')).toHaveCount(0);
- await page.locator('[data-room-manage]').click();await page.locator('[name="name"]').fill('我的新房间');await page.locator('[name="extend_days"]').selectOption('0');await page.locator('[data-room-editor-form]').evaluate((form:HTMLFormElement)=>form.requestSubmit());await expect(page.locator('.room-detail-head')).toContainText('永久保存');
+ await page.locator('[data-room-manage]').click();await page.locator('[name="name"]').fill('我的新房间');await page.locator('[name="extend_days"]').selectOption('0');await page.locator('[data-room-editor-form]').evaluate((form:HTMLFormElement)=>form.requestSubmit());await expect(page.locator('.room-detail-head')).toContainText('位成员');await page.locator('[data-room-members-toggle]').click();await expect(page.locator('.room-member-expiry')).toContainText('永久保存');await page.locator('[data-room-members-toggle]').click();
  await page.locator('[data-room-manage]').click();page.once('dialog',d=>d.accept());await page.locator('[data-room-dissolve]').click();await expect(page.locator('[data-room-detail]')).toContainText('房间已解散');await expect(page.locator('[data-room-list] .room-card')).toHaveCount(0);
  expect(calls.filter(c=>['accept','kick','settings','dissolve'].includes(c.op)).map(c=>c.op)).toEqual(['accept','kick','settings','dissolve']);
 });
@@ -143,4 +143,30 @@ test('外观设置切换、自由取色、恢复默认及重开记忆',async({pa
  await page.screenshot({path:'/tmp/fw-member-appearance-dark.png'});
  await page.reload();await expect(page.locator('html')).toHaveAttribute('data-appearance-mode','dark');await expect.poll(()=>page.evaluate(()=>getComputedStyle(document.documentElement).getPropertyValue('--accent').trim())).toBe('#527dbb');
  await page.locator('[data-sidebar-more-toggle]').click();await page.locator('[data-nav="settings"]').click();await page.locator('#settings-tab-appearance').click();await form.locator('[data-appearance-reset]').click();await expect(page.locator('html')).not.toHaveAttribute('data-custom-appearance','');await expect.poll(()=>page.evaluate(()=>getComputedStyle(document.documentElement).getPropertyValue('--accent').trim())).toBe('#ff969e');
+});
+
+
+test('房间聊天紧凑布局，连续消息分组，右键操作和自动增高输入框',async({page})=>{
+ const {rooms,messages,calls}=await setup(page,{owned:true});
+ await page.addInitScript(()=>{Object.defineProperty(navigator,'clipboard',{value:{writeText:async(value:string)=>{(window as any).__copiedRoomText=value;}}});});
+ const at=(minutes:number)=>new Date(Date.parse('2026-12-15T06:00:00Z')+minutes*60000).toISOString();
+ messages.splice(0,messages.length,...[
+  {id:1,room_id:rooms[0].id,user_id:other,content:'你好',created_at:at(0),author:owner},
+  {id:2,room_id:rooms[0].id,user_id:other,content:'今天工作忙吗？',created_at:at(1),author:owner},
+  {id:3,room_id:rooms[0].id,user_id:me,content:'还好，来聊会儿天。',created_at:at(2),author:self},
+  {id:4,room_id:rooms[0].id,user_id:other,content:'👍',created_at:at(8),author:owner}
+ ]);
+ await page.setViewportSize({width:1024,height:670});await enter(page);await page.locator('[data-room-list-toggle]').click();
+ const rows=page.locator('[data-room-message]');await expect(rows).toHaveCount(4);await expect(page.locator('.room-chat-time')).toHaveCount(2);await expect(page.locator('[data-room-message="2"]')).toHaveClass(/consecutive/);await expect(page.locator('[data-room-message="2"] .social-avatar')).toHaveCount(0);
+ await expect(page.locator('[data-room-message="1"] .room-message-author')).not.toContainText('举报');await expect(page.locator('[data-room-message="1"] .room-message-author')).not.toContainText('删除');
+ const form=page.locator('[data-room-send-form]'),input=form.locator('textarea');
+ expect(await form.evaluate(el=>el.getBoundingClientRect().height)).toBeLessThan(70);
+ const first=page.locator('[data-room-message="1"] .room-message-bubble');
+ await first.click({button:'right'});await expect(page.locator('[data-room-message-menu]')).toBeVisible();await expect(page.locator('[data-room-message-menu] button')).toHaveText(['复制','举报','删除']);
+ await page.locator('[data-room-copy-message="1"]').click();await expect.poll(()=>page.evaluate(()=>(window as any).__copiedRoomText)).toBe('你好');
+ await first.click({button:'right'});await page.locator('[data-review-report="room_message"]').click();await expect(page.locator('.review-report-dialog')).toBeVisible();await page.locator('[data-report-cancel]').click();
+ await page.locator('[data-room-message="3"] .room-message-more').focus();await page.locator('[data-room-message="3"] .room-message-more').press('Enter');await expect(page.locator('[data-room-message-menu] button')).toHaveText(['复制','删除']);await page.keyboard.press('Escape');await expect(page.locator('[data-room-message-menu]')).toHaveCount(0);
+ await first.click({button:'right'});page.once('dialog',d=>d.accept());await page.locator('[data-room-delete-message="1"]').click();await expect(page.locator('[data-room-message="1"]')).toHaveCount(0);expect(calls.some(call=>call.op==='delete_message'&&call.p_payload.message_id==='1')).toBeTruthy();
+ await input.fill('第一行\n第二行\n第三行');expect(await input.evaluate(el=>el.getBoundingClientRect().height)).toBeGreaterThan(60);await expect(page.locator('.room-character-count')).toBeHidden();await input.fill('长'.repeat(801));await expect(page.locator('.room-character-count')).toHaveText('801/1000');await input.fill('');await expect(page.locator('.room-character-count')).toBeHidden();expect(await form.evaluate(el=>el.getBoundingClientRect().height)).toBeLessThan(70);
+ await page.screenshot({path:'/tmp/fw-member-room-compact.png'});
 });
