@@ -170,3 +170,62 @@ test('房间聊天紧凑布局，连续消息分组，右键操作和自动增�
  await input.fill('第一行\n第二行\n第三行');expect(await input.evaluate(el=>el.getBoundingClientRect().height)).toBeGreaterThan(60);await expect(page.locator('.room-character-count')).toBeHidden();await input.fill('长'.repeat(801));await expect(page.locator('.room-character-count')).toHaveText('801/1000');await input.fill('');await expect(page.locator('.room-character-count')).toBeHidden();expect(await form.evaluate(el=>el.getBoundingClientRect().height)).toBeLessThan(70);
  await page.screenshot({path:'/tmp/fw-member-room-compact.png'});
 });
+
+
+test('再次点当前房间和返回闲聊房间都定位最新，延迟撑高气泡后保持贴底并清除红点',async({page})=>{
+ const {messages,rooms}=await setup(page,{owned:true});const id=rooms[0].id;
+ messages.splice(0,messages.length,...Array.from({length:100},(_,i)=>({id:i+1,room_id:id,user_id:other,content:`历史消息 ${i+1}`,created_at:new Date().toISOString(),author:owner})));
+ await enter(page);const scroll=page.locator('[data-room-messages]');
+ const gap=()=>scroll.evaluate(el=>el.scrollHeight-el.scrollTop-el.clientHeight);
+ await expect.poll(gap).toBeLessThanOrEqual(2);
+ await scroll.evaluate(el=>{el.scrollTop=0;});await expect.poll(()=>scroll.evaluate(el=>el.scrollTop)).toBe(0);
+ await page.waitForTimeout(80);
+ const deliver=async(n:number)=>{
+  const message={id:n,room_id:id,user_id:other,content:`新消息 ${n}`,created_at:new Date().toISOString(),author:owner};messages.push(message);
+  await page.evaluate(async(message)=>{const {authStore}=await import('/src/auth-store.js');const channel=authStore.client.getChannels().find(c=>c.topic.includes('desktop-room-unread'));const handler=channel?.bindings.postgres_changes.find(b=>b.filter.table==='chat_room_messages')?.callback;handler?.({new:message,eventType:'INSERT'});},message);
+ };
+ await deliver(101);await page.evaluate(async()=>{const {chatRoomStore}=await import('/src/chat-room-store.js');await chatRoomStore.readRoom();});
+ await expect(page.locator('[data-room-unread]')).toBeVisible();await expect(page.locator('[data-dot="chatrooms"]')).toBeVisible();await expect.poll(gap).toBeGreaterThan(200);
+ await page.locator('[data-room-open]').click();await expect.poll(gap).toBeLessThanOrEqual(2);await expect(page.locator('[data-room-unread]')).toBeHidden();await expect(page.locator('[data-dot="chatrooms"]')).toBeHidden();
+ // A photo can gain height after the first layout. The timeline observer must
+ // follow the changed height, even when the reader has not touched the scroll bar.
+ await scroll.locator('.room-message').first().evaluate(el=>{(el as HTMLElement).style.minHeight='300px';});await expect.poll(gap).toBeLessThanOrEqual(2);
+ await scroll.evaluate(el=>{el.scrollTop=0;});await page.waitForTimeout(80);
+ await page.locator('.nav-item[data-nav="home"]').click();await deliver(102);await expect(page.locator('[data-dot="chatrooms"]')).toBeVisible();
+ await page.locator('[data-nav="chatrooms"]').click();await expect(scroll).toContainText('新消息 102');await expect.poll(gap).toBeLessThanOrEqual(2);await expect(page.locator('[data-dot="chatrooms"]')).toBeHidden();
+});
+
+test('房间消息先于成员未读资料到达时仍保存已读游标',async({page})=>{
+ const {rooms,messages}=await setup(page,{owned:true});const id=rooms[0].id;
+ let release=()=>{};const blocked=new Promise<void>(resolve=>{release=resolve;});
+ await page.route('**/rest/v1/chat_room_members?**',async route=>{await blocked;await route.fulfill({json:[{room_id:id,joined_at:'2026-09-18T00:00:00Z',chat_rooms:{expires_at:rooms[0].expires_at}}]});});
+ messages[0].id=80;
+ await enter(page);await expect(page.locator('[data-room-message="80"]')).toBeVisible();await page.waitForTimeout(150);
+ await page.locator('.nav-item[data-nav="home"]').click();release();
+ await expect.poll(()=>page.evaluate(({uid,id})=>JSON.parse(localStorage.getItem('fw:desktop:v11:room-read:'+uid)||'{}')[id]?.read,{uid:me,id})).toBe(80);
+});
+
+
+test('Windows 窗口重新聚焦后进入房间，以原生窗口状态确认已读',async({page})=>{
+ const {rooms,messages}=await setup(page,{owned:true});const id=rooms[0].id;
+ await page.addInitScript(()=>{const w=window as any;w.__nativeRoomFocus=false;w.__TAURI__={core:{invoke:async(command:string)=>command==='desktop_window_is_active'?w.__nativeRoomFocus:null}};});
+ await page.goto('/');await page.locator('[data-nav="chatrooms"]').click();await expect(page.locator('[data-room-open]')).toBeVisible();
+ await expect.poll(()=>page.evaluate(uid=>Object.keys(JSON.parse(localStorage.getItem('fw:desktop:v11:room-read:'+uid)||'{}')).length,me)).toBe(1);
+ const msg={id:99,room_id:id,user_id:other,content:'需要查看的新消息',created_at:new Date().toISOString(),author:owner};messages.push(msg);
+ await page.evaluate(async(message)=>{const {authStore}=await import('/src/auth-store.js');const channel=authStore.client.getChannels().find(c=>c.topic.includes('desktop-room-unread'));channel?.bindings.postgres_changes.find(b=>b.filter.table==='chat_room_messages')?.callback({new:message,eventType:'INSERT'});},msg);
+ await expect(page.locator('[data-room-unread]')).toBeVisible();
+ await page.evaluate(()=>{(window as any).__nativeRoomFocus=true;Object.defineProperty(document,'hasFocus',{value:()=>false});});
+ await page.locator('[data-room-open]').click();await expect(page.locator('[data-room-message="99"]')).toBeVisible();await expect(page.locator('[data-room-unread]')).toBeHidden();await expect(page.locator('[data-dot="chatrooms"]')).toBeHidden();
+});
+
+
+test('首次连接房间消息通道时补齐房间读取与订阅之间的新消息',async({page})=>{
+ const {rooms,messages}=await setup(page,{owned:true});const id=rooms[0].id;
+ await page.goto('/');await page.locator('[data-nav="chatrooms"]').click();await expect(page.locator('[data-room-open]')).toBeVisible();
+ await page.evaluate(async()=>{const {authStore}=await import('/src/auth-store.js');const original=authStore.client.channel.bind(authStore.client);authStore.client.channel=(...args)=>{const channel=original(...args);if(String(args[0]).startsWith('desktop-chat-room-')){const subscribe=channel.subscribe.bind(channel);channel.subscribe=callback=>{(window as any).__firstRoomSubscription=callback;return subscribe(callback);};}return channel;};});
+ await page.locator('[data-room-open]').click();await expect(page.locator('[data-room-message="1"]')).toBeVisible();await expect.poll(()=>page.evaluate(()=>typeof (window as any).__firstRoomSubscription)).toBe('function');
+ const message={id:100,room_id:id,user_id:other,content:'订阅建立前到达的消息',created_at:new Date().toISOString(),author:owner};messages.push(message);
+ await page.evaluate(async(message)=>{const {authStore}=await import('/src/auth-store.js');const channel=authStore.client.getChannels().find(c=>c.topic.includes('desktop-room-unread'));channel?.bindings.postgres_changes.find(b=>b.filter.table==='chat_room_messages')?.callback({new:message,eventType:'INSERT'});},message);
+ await expect(page.locator('[data-room-unread]')).toBeVisible();await page.evaluate(()=>(window as any).__firstRoomSubscription('SUBSCRIBED'));
+ await expect(page.locator('[data-room-message="100"]')).toBeVisible();await expect(page.locator('[data-room-unread]')).toBeHidden();
+});

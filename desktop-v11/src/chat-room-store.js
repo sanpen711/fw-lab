@@ -58,9 +58,9 @@ function refreshSoon(roomId=''){
  clearTimeout(reloadTimer);reloadTimer=setTimeout(()=>{if(!active)return;loadRooms().catch(()=>{});if(state.selectedId&&(!roomId||String(roomId)===state.selectedId))readRoom().catch(()=>{});},160);
 }
 function subscribeMessages(id){
- removeChannel(messageChannel);const g=generation;let subscribed=false;
+ removeChannel(messageChannel);const g=generation;
  messageChannel=client.channel(`desktop-chat-room-${id}-${g}`).on('postgres_changes',{event:'*',schema:'public',table:'chat_room_messages',filter:`room_id=eq.${id}`},payload=>{if(active&&g===generation&&state.selectedId===String(id)){if(payload.eventType==='DELETE'&&state.detail){state.detail.messages=state.detail.messages.filter(m=>String(m.id)!==String(payload.old?.id));emit();}readRoom().catch(()=>{});}})
- .subscribe(status=>{if(g!==generation||!active)return;state.connection=status==='SUBSCRIBED'?'':status==='CHANNEL_ERROR'||status==='TIMED_OUT'?'实时连接中断，可点击刷新同步消息。':state.connection;if(status==='SUBSCRIBED'&&subscribed)readRoom().catch(()=>{});if(status==='SUBSCRIBED')subscribed=true;emit();});
+ .subscribe(status=>{if(g!==generation||!active)return;state.connection=status==='SUBSCRIBED'?'':status==='CHANNEL_ERROR'||status==='TIMED_OUT'?'实时连接中断，可点击刷新同步消息。':state.connection;if(status==='SUBSCRIBED'&&state.selectedId===String(id))readRoom(id).catch(()=>{});emit();});
 }
 function activate(){
  currentUser();active=true;const g=generation;let subscribed=false;
