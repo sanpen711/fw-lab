@@ -126,14 +126,18 @@ test('收起房间保留草稿，其他房间和后台消息显示红点，逐�
  await expect.poll(()=>page.evaluate(uid=>Object.keys(JSON.parse(localStorage.getItem('fw:desktop:v11:room-read:'+uid)||'{}')).length,me)).toBe(2);
  await deliver(10,second.id);await expect(page.locator('[data-dot="chatrooms"]')).toBeVisible();await expect(page.locator('[data-room-toggle-unread]')).toBeVisible();
  await page.locator('[data-room-list-toggle]').click();await expect(page.locator('#chat-room-list-column')).toBeVisible();await expect(input).toHaveValue('保留草稿');await expect(page.locator(`[data-room-open="${second.id}"] [data-room-unread]`)).toBeVisible();
- await page.locator('[data-nav="home"]').click();await deliver(11,rooms[0].id);await expect(page.locator('[data-dot="chatrooms"]')).toBeVisible();
+ await page.locator('.nav-item[data-nav="home"]').click();await deliver(11,rooms[0].id);await expect(page.locator('[data-dot="chatrooms"]')).toBeVisible();
  await page.locator('[data-nav="chatrooms"]').click();await page.locator(`[data-room-open="${second.id}"]`).click();await expect(page.locator('[data-room-detail]')).toContainText('后台新消息');await expect(page.locator(`[data-room-open="${second.id}"] [data-room-unread]`)).toBeHidden();
  await deliver(12,second.id,me);await expect(page.locator(`[data-room-open="${second.id}"] [data-room-unread]`)).toBeHidden();
+ await page.evaluate(()=>window.dispatchEvent(new CustomEvent('fw:window-attention',{detail:{active:false}})));
+ await deliver(13,second.id);await page.evaluate(async()=>{const {chatRoomStore}=await import('/src/chat-room-store.js');await chatRoomStore.readRoom();});await expect(page.locator(`[data-room-open="${second.id}"] [data-room-unread]`)).toBeVisible();
+ await page.evaluate(()=>window.dispatchEvent(new CustomEvent('fw:window-attention',{detail:{active:true}})));await expect(page.locator(`[data-room-open="${second.id}"] [data-room-unread]`)).toBeHidden();
 });
 
 test('外观设置切换、自由取色、恢复默认及重开记忆',async({page})=>{
  await setup(page,{owned:true});await page.goto('/');await page.locator('[data-sidebar-more-toggle]').click();await page.locator('[data-nav="settings"]').click();await page.locator('#settings-tab-appearance').click();
  const form=page.locator('[data-appearance-form]');await expect(form).toBeVisible();await form.locator('[value="dark"]').check();await expect(page.locator('html')).toHaveAttribute('data-appearance-mode','dark');
+ await expect.poll(()=>page.locator('#settings-appearance').evaluate(el=>{const rgb=getComputedStyle(el).backgroundColor.match(/\d+/g)?.map(Number)||[];return rgb.slice(0,3).every(value=>value<80);})).toBe(true);
  await form.locator('[data-appearance-accent="#527dbb"]').click();await expect.poll(()=>page.evaluate(()=>getComputedStyle(document.documentElement).getPropertyValue('--accent').trim())).toBe('#527dbb');
  await form.locator('[name="autoText"]').uncheck();await form.locator('[name="text"]').fill('#eeeeee');await expect.poll(()=>page.evaluate(()=>getComputedStyle(document.documentElement).getPropertyValue('--ink').trim())).toBe('#eeeeee');
  await page.screenshot({path:'/tmp/fw-member-appearance-dark.png'});

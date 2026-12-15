@@ -67,7 +67,7 @@ function mapDeclarations(){
  if(mapped)return;mapped=true;
  function visit(rules){
   for(const rule of rules){
-   if(rule.cssRules){visit(rule.cssRules);continue;}
+   if(rule.cssRules?.length)visit(rule.cssRules);
    const selector=rule.selectorText,style=rule.style;
    if(!selector||!style||/vip-|membership-|\.hero-|\.game-card|\.mascot|\.appearance-/.test(selector))continue;
    for(const property of Array.from(style)){
